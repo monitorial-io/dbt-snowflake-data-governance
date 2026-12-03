@@ -12,7 +12,7 @@
 
     {% set result = load_result('set_statement')%}
     {% if not dbt_monitorial_datagovernance.is_statement_success(result['response']) %}
-        {{ log("ERROR adding aggregation policy on model '" ~ model_name|lower ~ " ............... [" + result["response"]|string  + "]", info=True) }}
         {{ log(result.data, info=True) }}
+        {% do exceptions.raise_compiler_error("ERROR adding aggregation policy " ~ policy_name ~ " on model '" ~ model_name|lower ~ "' ............... [" ~ result["response"]|string ~ "]") %}
     {% endif %}
 {% endmacro %}

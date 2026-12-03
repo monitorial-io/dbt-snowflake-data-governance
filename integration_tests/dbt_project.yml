@@ -17,7 +17,7 @@ vars:
   policy_store: "{{ env_var('DBT_TEST_POLICY_STORE', 'POLICIES') }}"
   previous_policy_locations:
     - database: "{{ env_var('DBT_TEST_GOVERNANCE_DATABASE', 'MONITORIAL_DATA_GOVERNANCE') }}"
-      schema: "{{ env_var('DBT_TEST_OLD_POLICY_STORE', 'POLICIES_OLD') }}"
+      schema: "{{ env_var('DBT_TEST_OLD_POLICY_STORE', 'DBT_GOVERNANCE_TESTS_POLICIES_OLD') }}"
 
 models:
   dbt_monitorial_datagovernance_integration_tests:

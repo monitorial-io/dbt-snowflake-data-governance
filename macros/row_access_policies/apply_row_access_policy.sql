@@ -23,14 +23,16 @@
             {%- set current_policy_schema = var("policy_store")|upper -%}
             {%- set existing_row_access_policies_for_table = existing_row_access_policies_for_table_all | selectattr('2','equalto',current_policy_database) | selectattr('3','equalto',current_policy_schema) | list -%}
 
-            {# Remove this same-named row access policy from any governance location explicitly declared via the
+            {# Remove any row access policy attached at a governance location explicitly declared via the
                `previous_policy_locations` var, BEFORE adding/replacing the policy at the current location below.
                Snowflake allows only one row access policy per table/view, so a leftover policy from a previous
-               location must be dropped first or the add below would fail. Only explicitly declared locations are
-               cleaned up -- policies in other databases/schemas that were never declared as superseded are left
-               untouched. #}
+               location must be dropped first or the add below would fail. Cleanup runs regardless of what (if
+               anything) is currently desired, and regardless of the stale policy's name, so a renamed or removed
+               policy doesn't get stranded at the old location and block future adds. Only explicitly declared
+               locations are cleaned up -- policies in other databases/schemas that were never declared as
+               superseded are left untouched. #}
             {%- set previous_policy_locations = var("previous_policy_locations", []) -%}
-            {% if previous_policy_locations|length > 0 and dbt_row_access_policies|length > 0 %}
+            {% if previous_policy_locations|length > 0 %}
                 {% for stale_policy in existing_row_access_policies_for_table_all %}
                     {% set stale_policy_name = stale_policy[0] %}
                     {% set stale_policy_db = stale_policy[2] %}
@@ -42,21 +44,17 @@
                         {% endif %}
                     {% endfor %}
                     {% if previous_location_flag.is_declared and (stale_policy_db != current_policy_database or stale_policy_schema != current_policy_schema) %}
-                        {% for dbt_policy in dbt_row_access_policies %}
-                            {% if dbt_policy.get("name")|lower == stale_policy_name|lower %}
-                                {{ log("Removing stale row access policy " ~ stale_policy_name ~ " from declared previous location " ~ stale_policy_db ~ "." ~ stale_policy_schema ~ " on model " ~ model_schema|lower ~ "." ~ model_alias|lower, info=True) }}
-                                {%- call statement('unset_stale_policy_statement', fetch_result=True) -%}
-                                    alter {{materialization}} {{model_schema|upper}}.{{model_alias}} drop row access policy "{{stale_policy_db}}"."{{stale_policy_schema}}"."{{stale_policy_name|upper}}";
-                                {%- endcall -%}
-                                {% set stale_result = load_result('unset_stale_policy_statement')%}
-                                {% if not dbt_monitorial_datagovernance.is_statement_success(stale_result['response']) %}
-                                    {{ log("ERROR removing stale row access policy " ~ stale_policy_name ~ " from declared previous location " ~ stale_policy_db ~ "." ~ stale_policy_schema ~ " on model '" ~ model_alias|lower ~ "' ............... [" ~ stale_result["response"]|string ~ "]", info=True) }}
-                                    {{ log(stale_result.data, info=True) }}
-                                {% else %}
-                                    {{ log(model_alias|lower ~ ' ==> removed stale row access policy ' ~ stale_policy_name ~ ' from declared previous governance location ' ~ stale_policy_db ~ '.' ~ stale_policy_schema ~ ' ............... [SUCCESS]', info=True) }}
-                                {% endif %}
-                            {% endif %}
-                        {% endfor %}
+                        {{ log("Removing stale row access policy " ~ stale_policy_name ~ " from declared previous location " ~ stale_policy_db ~ "." ~ stale_policy_schema ~ " on model " ~ model_schema|lower ~ "." ~ model_alias|lower, info=True) }}
+                        {%- call statement('unset_stale_policy_statement', fetch_result=True) -%}
+                            alter {{materialization}} {{model_schema|upper}}.{{model_alias}} drop row access policy "{{stale_policy_db|replace('"','""')}}"."{{stale_policy_schema|replace('"','""')}}"."{{stale_policy_name|upper|replace('"','""')}}";
+                        {%- endcall -%}
+                        {% set stale_result = load_result('unset_stale_policy_statement')%}
+                        {% if not dbt_monitorial_datagovernance.is_statement_success(stale_result['response']) %}
+                            {{ log(stale_result.data, info=True) }}
+                            {% do exceptions.raise_compiler_error("ERROR removing stale row access policy " ~ stale_policy_name ~ " from declared previous location " ~ stale_policy_db ~ "." ~ stale_policy_schema ~ " on model '" ~ model_alias|lower ~ "' ............... [" ~ stale_result["response"]|string ~ "]") %}
+                        {% else %}
+                            {{ log(model_alias|lower ~ ' ==> removed stale row access policy ' ~ stale_policy_name ~ ' from declared previous governance location ' ~ stale_policy_db ~ '.' ~ stale_policy_schema ~ ' ............... [SUCCESS]', info=True) }}
+                        {% endif %}
                     {% endif %}
                 {% endfor %}
             {% endif %}

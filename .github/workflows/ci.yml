@@ -84,6 +84,9 @@ jobs:
             schema-suffix: '1_9'
           - dbt-version: '1.10.0'
             schema-suffix: '1_10'
+    env:
+      # Unique per matrix leg so parallel jobs never share (and can't CASCADE-drop) the same schema.
+      DBT_TEST_OLD_POLICY_STORE: POLICIES_OLD_CI_${{ matrix.schema-suffix }}
     steps:
       - uses: actions/checkout@v5
 
@@ -154,4 +157,4 @@ jobs:
         working-directory: integration_tests
         run: |
           dbt run-operation cleanup_schema --args '{schema_name: DBT_GOVERNANCE_CI_${{ matrix.schema-suffix }}}' || true
-          dbt run-operation cleanup_schema --args "{schema_name: POLICIES_OLD, database_name: ${DBT_TEST_GOVERNANCE_DATABASE:-MONITORIAL_DATA_GOVERNANCE}}" || true
+          dbt run-operation cleanup_schema --args "{schema_name: ${DBT_TEST_OLD_POLICY_STORE}, database_name: ${DBT_TEST_GOVERNANCE_DATABASE:-MONITORIAL_DATA_GOVERNANCE}}" || true
