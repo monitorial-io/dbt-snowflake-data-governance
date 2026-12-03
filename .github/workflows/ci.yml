@@ -141,8 +141,17 @@ jobs:
         working-directory: integration_tests
         run: dbt build
 
+      - name: Attach stale policies to simulate a previous governance location
+        working-directory: integration_tests
+        run: dbt run-operation setup_stale_policy_locations
+
+      - name: Re-run dbt build (verifies stale-location cleanup)
+        working-directory: integration_tests
+        run: dbt build
+
       - name: Cleanup test schema
         if: always()
         working-directory: integration_tests
         run: |
           dbt run-operation cleanup_schema --args '{schema_name: DBT_GOVERNANCE_CI_${{ matrix.schema-suffix }}}' || true
+          dbt run-operation cleanup_schema --args "{schema_name: POLICIES_OLD, database_name: ${DBT_TEST_GOVERNANCE_DATABASE:-MONITORIAL_DATA_GOVERNANCE}}" || true

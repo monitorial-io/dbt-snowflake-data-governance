@@ -68,6 +68,38 @@ models:
         description: "Department name"
         data_type: VARCHAR
 
+  - name: test_row_access_policy_cleanup_model
+    description: "Incremental test model for validating row access policy cleanup from a declared previous governance location (previous_policy_locations)"
+    config:
+      meta:
+        access_policy:
+          - name: restrict_rows
+            columns:
+              - id
+    columns:
+      - name: id
+        description: "Primary key"
+        data_type: NUMBER
+      - name: department
+        description: "Department name"
+        data_type: VARCHAR
+
+  - name: test_aggregation_policy_cleanup_model
+    description: "Incremental test model for validating aggregation policy cleanup from a declared previous governance location (previous_policy_locations)"
+    config:
+      meta:
+        aggregation_policies:
+          - name: agg_min_group_five
+            entity_keys:
+              - id
+    columns:
+      - name: id
+        description: "Primary key"
+        data_type: NUMBER
+      - name: metric_value
+        description: "Sensitive metric"
+        data_type: NUMBER
+
   - name: test_no_governance_model
     description: "Control model with no governance config - should run without errors"
     columns:
