@@ -19,6 +19,13 @@
       - agg_min_group_five (aggregation policy)
       - hide_column (projection policy)
       - restrict_rows (row access policy)
+
+    Also required for the previous-location cleanup tests (`test_row_access_policy_cleanup`,
+    `test_aggregation_policy_cleanup`), in the schema declared by the `previous_policy_locations`
+    var (DBT_GOVERNANCE_TESTS_POLICIES_OLD by default): a schema that already exists, with the
+    executing role granted CREATE ROW ACCESS POLICY and CREATE AGGREGATION POLICY on it (the
+    `setup_stale_policy_locations` run-operation creates the same-named `restrict_rows` /
+    `agg_min_group_five` policy objects there itself -- it does not create the schema).
 #}
 
 {{ log("Integration tests expect the Monitorial Data Governance Native App objects to exist in " ~ var("data_governance_database"), info=True) }}

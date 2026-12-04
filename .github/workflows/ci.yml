@@ -18,8 +18,13 @@ jobs:
         include:
           - dbt-version: '1.9.0'
             schema-suffix: '1_9'
+            engine: core
           - dbt-version: '1.10.0'
             schema-suffix: '1_10'
+            engine: core
+          - dbt-version: '2.0.0'
+            schema-suffix: '2_0'
+            engine: fusion
     steps:
       - uses: actions/checkout@v5
 
@@ -28,8 +33,13 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install dbt-snowflake
-        run: pip install "dbt-snowflake~=${{ matrix.dbt-version }}"
+      - name: Install dbt
+        run: |
+          if [ "${{ matrix.engine }}" = "fusion" ]; then
+            pip install "dbt~=${{ matrix.dbt-version }}" "dbt-snowflake"
+          else
+            pip install "dbt-core~=${{ matrix.dbt-version }}" "dbt-snowflake~=${{ matrix.dbt-version }}"
+          fi
 
       - name: Write private key
         run: |
@@ -82,8 +92,13 @@ jobs:
         include:
           - dbt-version: '1.9.0'
             schema-suffix: '1_9'
+            engine: core
           - dbt-version: '1.10.0'
             schema-suffix: '1_10'
+            engine: core
+          - dbt-version: '2.0.0'
+            schema-suffix: '2_0'
+            engine: fusion
     steps:
       - uses: actions/checkout@v5
 
@@ -92,8 +107,13 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install dbt-snowflake
-        run: pip install "dbt-snowflake~=${{ matrix.dbt-version }}"
+      - name: Install dbt
+        run: |
+          if [ "${{ matrix.engine }}" = "fusion" ]; then
+            pip install "dbt~=${{ matrix.dbt-version }}" "dbt-snowflake"
+          else
+            pip install "dbt-core~=${{ matrix.dbt-version }}" "dbt-snowflake~=${{ matrix.dbt-version }}"
+          fi
 
       - name: Write private key
         run: |
@@ -138,6 +158,14 @@ jobs:
         run: dbt run-operation setup_governance_objects
 
       - name: Run dbt build (models + tests)
+        working-directory: integration_tests
+        run: dbt build
+
+      - name: Attach stale policies to simulate a previous governance location
+        working-directory: integration_tests
+        run: dbt run-operation setup_stale_policy_locations
+
+      - name: Re-run dbt build (verifies stale-location cleanup)
         working-directory: integration_tests
         run: dbt build
 

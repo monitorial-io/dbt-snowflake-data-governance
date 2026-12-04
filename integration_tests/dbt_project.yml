@@ -15,6 +15,13 @@ vars:
   data_governance_database: "{{ env_var('DBT_TEST_GOVERNANCE_DATABASE', 'MONITORIAL_DATA_GOVERNANCE') }}"
   tag_store: "{{ env_var('DBT_TEST_TAG_STORE', 'TAGS') }}"
   policy_store: "{{ env_var('DBT_TEST_POLICY_STORE', 'POLICIES') }}"
+  previous_policy_locations:
+    # Local/manual-run default only (no templating inside this nested value -- some
+    # dbt engines don't reliably render Jinja expressions nested inside list-of-dict
+    # vars). CI overrides this entirely via `dbt build --vars '{...}'` per matrix leg
+    # so parallel jobs never share the same previous-location schema.
+    - database: "MONITORIAL_DATA_GOVERNANCE"
+      schema: "DBT_GOVERNANCE_TESTS_POLICIES_OLD"
 
 models:
   dbt_monitorial_datagovernance_integration_tests:
@@ -31,3 +38,9 @@ models:
     test_row_access_policy_model:
       +post-hook:
         - "{{ dbt_monitorial_datagovernance.apply_row_access_policy() }}"
+    test_row_access_policy_cleanup_model:
+      +post-hook:
+        - "{{ dbt_monitorial_datagovernance.apply_row_access_policy() }}"
+    test_aggregation_policy_cleanup_model:
+      +post-hook:
+        - "{{ dbt_monitorial_datagovernance.apply_aggregation_policies() }}"

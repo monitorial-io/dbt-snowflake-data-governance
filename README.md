@@ -131,12 +131,16 @@ vars:
 | Variable | Description | Default Value |
 | -------- | ----------- | ------------- |
 | `previous_tag_locations` | A list of `{database, schema}` pairs that previously held the tag store. When moving `data_governance_database`/`tag_store` to a new location, declare the old location(s) here so `apply_tags` cleans up any leftover tags with a matching name at those locations once the tag has been re-applied at the new location. Only locations listed here are ever removed — tags in any other, undeclared database/schema are left untouched. | `[]` |
+| `previous_policy_locations` | A list of `{database, schema}` pairs that previously held the policy store. When moving `data_governance_database`/`policy_store` to a new location, declare the old location(s) here so `apply_row_access_policy` and `apply_aggregation_policies` clean up any leftover same-named policy at those locations once the policy has been re-applied at the new location. Only locations listed here are ever removed — policies in any other, undeclared database/schema are left untouched. | `[]` |
 
 ```yaml
 vars:
   previous_tag_locations:
     - database: "OLD_DATA_GOVERNANCE_DATABASE"
       schema: "TAGS"
+  previous_policy_locations:
+    - database: "OLD_DATA_GOVERNANCE_DATABASE"
+      schema: "POLICIES"
 ```
 
 ### Post-Hook Setup
@@ -261,6 +265,7 @@ Applies Snowflake aggregation policies to models based on model-level `meta`.
 
 **Behavior:**
 - Queries existing policies via `information_schema.policy_references()` where `policy_kind = 'AGGREGATION_POLICY'`
+- Only policies found at the configured `data_governance_database`/`policy_store` location are treated as the "existing" policy for comparison purposes — a same-named policy living in any other database/schema is ignored by this comparison (see the cleanup behavior below for how to remove it)
 - Compares existing policies with the `aggregation_policies` list in model meta
 - **Adds** policies declared in meta but not on the table
 - **Removes** policies on the table but not declared in meta
@@ -268,6 +273,7 @@ Applies Snowflake aggregation policies to models based on model-level `meta`.
 - **Skips** policies that already match (same name and entity keys)
 - If `aggregation_policies` is present in meta but empty (`[]`): removes all existing aggregation policies
 - If `aggregation_policies` is absent from meta entirely and policies exist on the table: removes all existing policies
+- After applying policies at the configured `data_governance_database`/`policy_store` location, if a same-named aggregation policy also exists at a database/schema listed in the `previous_policy_locations` var, that policy is dropped from the old location. Locations not listed in `previous_policy_locations` are never touched, even if a same-named policy exists there. See [Optional dbt Variables](#optional-dbt-variables).
 
 **Usage:**
 
@@ -354,12 +360,14 @@ Applies a Snowflake row access policy to a model based on model-level `meta`.
 
 **Behavior:**
 - Queries existing policies via `information_schema.policy_references()` where `policy_kind = 'ROW_ACCESS_POLICY'`
+- Only policies found at the configured `data_governance_database`/`policy_store` location are treated as the "existing" policy for comparison purposes — a same-named policy living in any other database/schema is ignored by this comparison (see the cleanup behavior below for how to remove it)
 - Compares existing vs. desired policy (name + columns)
 - **Adds** the policy if none exists
 - **Replaces** (drop + add) if the policy name or columns differ
 - **Skips** if the existing policy matches exactly
 - If `access_policy` is present in meta but empty: removes any existing policy
 - If `access_policy` is absent from meta and a policy exists: removes the existing policy
+- After applying the policy at the configured `data_governance_database`/`policy_store` location, if a same-named row access policy also exists at a database/schema listed in the `previous_policy_locations` var, that policy is dropped from the old location. Locations not listed in `previous_policy_locations` are never touched, even if a same-named policy exists there. See [Optional dbt Variables](#optional-dbt-variables).
 
 **Constraints:** Snowflake allows only **one** row access policy per table/view. If you need multiple policies, combine their logic into a single policy.
 
