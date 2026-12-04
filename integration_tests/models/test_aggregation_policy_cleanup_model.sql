@@ -1,4 +1,4 @@
-{{ config(materialized='incremental', unique_key='id') }}
+{{ config(materialized='incremental', incremental_strategy='append') }}
 
 select
     1 as id,
