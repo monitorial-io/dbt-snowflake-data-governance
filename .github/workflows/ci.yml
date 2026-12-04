@@ -99,13 +99,6 @@ jobs:
           - dbt-version: '2.0.0'
             schema-suffix: '2_0'
             engine: fusion
-    env:
-      # Overrides the `previous_policy_locations` var's single declared location with one
-      # unique to this matrix leg, so parallel jobs never share (or CASCADE-drop) the same
-      # schema. Passed via `--vars` rather than a nested Jinja/env_var default in
-      # dbt_project.yml, since some dbt engines don't reliably render Jinja expressions
-      # nested inside list-of-dict vars.
-      DBT_PREVIOUS_POLICY_VARS: "{previous_policy_locations: [{database: MONITORIAL_DATA_GOVERNANCE, schema: POLICIES_OLD_CI_${{ matrix.schema-suffix }}}]}"
     steps:
       - uses: actions/checkout@v5
 
@@ -166,19 +159,18 @@ jobs:
 
       - name: Run dbt build (models + tests)
         working-directory: integration_tests
-        run: dbt build --vars "$DBT_PREVIOUS_POLICY_VARS"
+        run: dbt build
 
       - name: Attach stale policies to simulate a previous governance location
         working-directory: integration_tests
-        run: dbt run-operation setup_stale_policy_locations --vars "$DBT_PREVIOUS_POLICY_VARS"
+        run: dbt run-operation setup_stale_policy_locations
 
       - name: Re-run dbt build (verifies stale-location cleanup)
         working-directory: integration_tests
-        run: dbt build --vars "$DBT_PREVIOUS_POLICY_VARS"
+        run: dbt build
 
       - name: Cleanup test schema
         if: always()
         working-directory: integration_tests
         run: |
           dbt run-operation cleanup_schema --args '{schema_name: DBT_GOVERNANCE_CI_${{ matrix.schema-suffix }}}' || true
-          dbt run-operation cleanup_schema --args '{schema_name: POLICIES_OLD_CI_${{ matrix.schema-suffix }}, database_name: MONITORIAL_DATA_GOVERNANCE}' || true

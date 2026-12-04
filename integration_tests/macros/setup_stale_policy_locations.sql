@@ -6,12 +6,12 @@
     and re-pointing the already-built incremental test tables to them instead of
     the current-location policies.
 
-    CI overrides `previous_policy_locations` per matrix leg via
-    `dbt build --vars '{...}'` (not a nested Jinja/env_var default in
-    dbt_project.yml -- some dbt engines don't reliably render Jinja expressions
-    nested inside list-of-dict vars) so parallel jobs never share or
-    CASCADE-drop each other's schema. This macro must be invoked with the same
-    `--vars` override used for the surrounding `dbt build` calls.
+    That schema is a stable, pre-provisioned test fixture -- like the tags/policies
+    documented in `setup_governance_objects` -- not something created or dropped
+    per CI run. It is shared across all CI matrix legs (safe: a single row access
+    or aggregation policy object can be attached to many different tables at
+    once), which also avoids needing a broad CREATE SCHEMA grant on the governance
+    database. See `setup_governance_objects` for the one-time setup this requires.
 
     Must be run AFTER the first `dbt build` (so the test tables and
     current-location policies already exist) and BEFORE a second `dbt build`.
@@ -28,8 +28,6 @@
 {% set old_schema = old_location["schema"] %}
 {% set test_db = target.database %}
 {% set test_schema = target.schema | upper %}
-
-{% do run_query("CREATE SCHEMA IF NOT EXISTS " ~ old_db ~ "." ~ old_schema) %}
 
 {# Row access policy: re-point the table from the current location to a same-named policy at the old location #}
 {% do run_query("CREATE ROW ACCESS POLICY IF NOT EXISTS " ~ old_db ~ "." ~ old_schema ~ ".RESTRICT_ROWS AS (id NUMBER) RETURNS BOOLEAN -> TRUE") %}
