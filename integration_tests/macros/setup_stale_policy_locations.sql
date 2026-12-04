@@ -1,11 +1,17 @@
 {% macro setup_stale_policy_locations() %}
 {#
     Simulates leftover policies from a previous governance location by creating
-    same-named row access / aggregation policies in a dedicated "previous location"
-    schema (DBT_GOVERNANCE_TESTS_POLICIES_OLD by default -- override with
-    DBT_TEST_OLD_POLICY_STORE, e.g. per-CI-matrix-leg, so parallel runs never share
-    or CASCADE-drop each other's schema) and re-pointing the already-built
-    incremental test tables to them instead of the current-location policies.
+    same-named row access / aggregation policies in the schema declared by the
+    `previous_policy_locations` var (DBT_GOVERNANCE_TESTS_POLICIES_OLD by default)
+    and re-pointing the already-built incremental test tables to them instead of
+    the current-location policies.
+
+    CI overrides `previous_policy_locations` per matrix leg via
+    `dbt build --vars '{...}'` (not a nested Jinja/env_var default in
+    dbt_project.yml -- some dbt engines don't reliably render Jinja expressions
+    nested inside list-of-dict vars) so parallel jobs never share or
+    CASCADE-drop each other's schema. This macro must be invoked with the same
+    `--vars` override used for the surrounding `dbt build` calls.
 
     Must be run AFTER the first `dbt build` (so the test tables and
     current-location policies already exist) and BEFORE a second `dbt build`.

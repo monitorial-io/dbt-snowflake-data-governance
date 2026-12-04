@@ -18,8 +18,13 @@ jobs:
         include:
           - dbt-version: '1.9.0'
             schema-suffix: '1_9'
+            engine: core
           - dbt-version: '1.10.0'
             schema-suffix: '1_10'
+            engine: core
+          - dbt-version: '2.0.0'
+            schema-suffix: '2_0'
+            engine: fusion
     steps:
       - uses: actions/checkout@v5
 
@@ -28,8 +33,13 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install dbt-snowflake
-        run: pip install "dbt-snowflake~=${{ matrix.dbt-version }}"
+      - name: Install dbt
+        run: |
+          if [ "${{ matrix.engine }}" = "fusion" ]; then
+            pip install "dbt~=${{ matrix.dbt-version }}" "dbt-snowflake"
+          else
+            pip install "dbt-core~=${{ matrix.dbt-version }}" "dbt-snowflake~=${{ matrix.dbt-version }}"
+          fi
 
       - name: Write private key
         run: |
@@ -82,11 +92,20 @@ jobs:
         include:
           - dbt-version: '1.9.0'
             schema-suffix: '1_9'
+            engine: core
           - dbt-version: '1.10.0'
             schema-suffix: '1_10'
+            engine: core
+          - dbt-version: '2.0.0'
+            schema-suffix: '2_0'
+            engine: fusion
     env:
-      # Unique per matrix leg so parallel jobs never share (and can't CASCADE-drop) the same schema.
-      DBT_TEST_OLD_POLICY_STORE: POLICIES_OLD_CI_${{ matrix.schema-suffix }}
+      # Overrides the `previous_policy_locations` var's single declared location with one
+      # unique to this matrix leg, so parallel jobs never share (or CASCADE-drop) the same
+      # schema. Passed via `--vars` rather than a nested Jinja/env_var default in
+      # dbt_project.yml, since some dbt engines don't reliably render Jinja expressions
+      # nested inside list-of-dict vars.
+      DBT_PREVIOUS_POLICY_VARS: "{previous_policy_locations: [{database: MONITORIAL_DATA_GOVERNANCE, schema: POLICIES_OLD_CI_${{ matrix.schema-suffix }}}]}"
     steps:
       - uses: actions/checkout@v5
 
@@ -95,8 +114,13 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install dbt-snowflake
-        run: pip install "dbt-snowflake~=${{ matrix.dbt-version }}"
+      - name: Install dbt
+        run: |
+          if [ "${{ matrix.engine }}" = "fusion" ]; then
+            pip install "dbt~=${{ matrix.dbt-version }}" "dbt-snowflake"
+          else
+            pip install "dbt-core~=${{ matrix.dbt-version }}" "dbt-snowflake~=${{ matrix.dbt-version }}"
+          fi
 
       - name: Write private key
         run: |
@@ -142,19 +166,19 @@ jobs:
 
       - name: Run dbt build (models + tests)
         working-directory: integration_tests
-        run: dbt build
+        run: dbt build --vars "$DBT_PREVIOUS_POLICY_VARS"
 
       - name: Attach stale policies to simulate a previous governance location
         working-directory: integration_tests
-        run: dbt run-operation setup_stale_policy_locations
+        run: dbt run-operation setup_stale_policy_locations --vars "$DBT_PREVIOUS_POLICY_VARS"
 
       - name: Re-run dbt build (verifies stale-location cleanup)
         working-directory: integration_tests
-        run: dbt build
+        run: dbt build --vars "$DBT_PREVIOUS_POLICY_VARS"
 
       - name: Cleanup test schema
         if: always()
         working-directory: integration_tests
         run: |
           dbt run-operation cleanup_schema --args '{schema_name: DBT_GOVERNANCE_CI_${{ matrix.schema-suffix }}}' || true
-          dbt run-operation cleanup_schema --args "{schema_name: ${DBT_TEST_OLD_POLICY_STORE}, database_name: ${DBT_TEST_GOVERNANCE_DATABASE:-MONITORIAL_DATA_GOVERNANCE}}" || true
+          dbt run-operation cleanup_schema --args '{schema_name: POLICIES_OLD_CI_${{ matrix.schema-suffix }}, database_name: MONITORIAL_DATA_GOVERNANCE}' || true

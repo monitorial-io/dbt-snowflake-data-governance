@@ -16,8 +16,12 @@ vars:
   tag_store: "{{ env_var('DBT_TEST_TAG_STORE', 'TAGS') }}"
   policy_store: "{{ env_var('DBT_TEST_POLICY_STORE', 'POLICIES') }}"
   previous_policy_locations:
-    - database: "{{ env_var('DBT_TEST_GOVERNANCE_DATABASE', 'MONITORIAL_DATA_GOVERNANCE') }}"
-      schema: "{{ env_var('DBT_TEST_OLD_POLICY_STORE', 'DBT_GOVERNANCE_TESTS_POLICIES_OLD') }}"
+    # Local/manual-run default only (no templating inside this nested value -- some
+    # dbt engines don't reliably render Jinja expressions nested inside list-of-dict
+    # vars). CI overrides this entirely via `dbt build --vars '{...}'` per matrix leg
+    # so parallel jobs never share the same previous-location schema.
+    - database: "MONITORIAL_DATA_GOVERNANCE"
+      schema: "DBT_GOVERNANCE_TESTS_POLICIES_OLD"
 
 models:
   dbt_monitorial_datagovernance_integration_tests:
