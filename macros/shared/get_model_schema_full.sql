@@ -7,5 +7,8 @@
         lookups. Fall back to `target.database`, since that's where the model actually
         resolves when no database is specified. #}
     {%- set model_database = model.database if model.database else target.database -%}
+    {%- if not model_database -%}
+        {%- do exceptions.raise_compiler_error("get_model_schema_full: unable to resolve a database for model '" ~ model.schema ~ "." ~ model.alias ~ "' -- both model.database and target.database are unset") -%}
+    {%- endif -%}
     {{ return(model_database|upper ~ '.' ~ model.schema|upper) }}
 {% endmacro %}
