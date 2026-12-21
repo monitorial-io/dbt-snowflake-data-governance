@@ -157,6 +157,10 @@ jobs:
         working-directory: integration_tests
         run: dbt run-operation setup_governance_objects
 
+      - name: Assert get_model_schema_full null-database fallback
+        working-directory: integration_tests
+        run: dbt run-operation assert_get_model_schema_full
+
       - name: Run dbt build (models + tests)
         working-directory: integration_tests
         run: dbt build

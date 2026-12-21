@@ -4,9 +4,8 @@
         {%- set materialization = materialization_map[model.config.get("materialized")] -%}
         {% if materialization in ["table", "view"] %}
             {% if dbt_monitorial_datagovernance.model_column_meta_contains_items(["projection_policy"], model) %}
-                {%- set model_database = model.database|upper -%}
                 {%- set model_schema =  model.schema|upper -%}
-                {%- set model_schema_full = model_database + '.' + model_schema -%}
+                {%- set model_schema_full = dbt_monitorial_datagovernance.get_model_schema_full(model) -%}
                 {%- set model_alias = model.alias|upper -%}
                 {%- call statement('main', fetch_result=True) -%}
                     select
