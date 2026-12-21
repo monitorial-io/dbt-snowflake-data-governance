@@ -100,6 +100,41 @@ models:
         description: "Sensitive metric"
         data_type: NUMBER
 
+  - name: test_null_database_model
+    description: "Test model whose compiled model.database is null (via the generate_database_name override in macros/generate_database_name_null_for_test_model.sql) -- verifies the apply_* governance macros fall back to target.database via get_model_schema_full instead of producing a malformed '.SCHEMA' lookup"
+    config:
+      meta:
+        access_policy:
+          - name: restrict_rows
+            columns:
+              - id
+        aggregation_policies:
+          - name: agg_min_group_five
+            entity_keys:
+              - id
+    columns:
+      - name: id
+        description: "Primary key"
+        data_type: NUMBER
+      - name: full_name
+        description: "Person full name"
+        data_type: VARCHAR
+        config:
+          meta:
+            pii_type: name
+      - name: department
+        description: "Department name"
+        data_type: VARCHAR
+      - name: metric_value
+        description: "Sensitive metric"
+        data_type: NUMBER
+      - name: sensitive_data
+        description: "Column that should have a projection policy"
+        data_type: VARCHAR
+        config:
+          meta:
+            projection_policy: hide_column
+
   - name: test_no_governance_model
     description: "Control model with no governance config - should run without errors"
     columns:

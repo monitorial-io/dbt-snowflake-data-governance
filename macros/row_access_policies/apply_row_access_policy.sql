@@ -1,9 +1,8 @@
 {% macro apply_row_access_policy() %}
     {% if execute %}
         {% set materialization_map = {"table": "table", "view": "view", "incremental": "table", "snapshot": "table", "immutable_table" : "table", "materialized_view" : "view"} %}
-        {%- set model_database = model.database|upper -%}
         {%- set model_schema =  model.schema|upper -%}
-        {%- set model_schema_full = model_database + '.' + model_schema -%}
+        {%- set model_schema_full = dbt_monitorial_datagovernance.get_model_schema_full(model) -%}
         {%- set model_alias = model.alias|upper -%}
         {%- set materialization = materialization_map[model.config.get("materialized")] -%}
         {% set _row_access_policy_data = dbt_monitorial_datagovernance.get_model_meta_item("access_policy", model) %}

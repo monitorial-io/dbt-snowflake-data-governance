@@ -3,9 +3,8 @@
         {% set materialization_map = {"table": "table", "view": "view", "incremental": "table", "snapshot": "table", "immutable_table" : "table", "materialized_view" : "view"} %}
         {% if dbt_monitorial_datagovernance.model_column_meta_contains_items(tag_names, model) %}
             {% set tag_names_str = tag_names | join(', ') %}
-            {%- set model_database = model.database -%}
             {%- set model_schema =  model.schema|upper -%}
-            {%- set model_schema_full = model_database|upper + '.' + model_schema -%}
+            {%- set model_schema_full = dbt_monitorial_datagovernance.get_model_schema_full(model) -%}
             {%- set model_alias = model.alias|upper -%}
             {%- set materialization = materialization_map[model.config.get("materialized")] -%}
             {{ log("Applying tags for model " + model_schema|lower ~ "." ~ model_alias|lower, info=True) }}
