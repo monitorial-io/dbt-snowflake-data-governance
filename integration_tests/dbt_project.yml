@@ -44,9 +44,3 @@ models:
     test_aggregation_policy_cleanup_model:
       +post-hook:
         - "{{ dbt_monitorial_datagovernance.apply_aggregation_policies() }}"
-    test_null_database_model:
-      +post-hook:
-        - "{{ dbt_monitorial_datagovernance.apply_tags(['pii_type']) }}"
-        - "{{ dbt_monitorial_datagovernance.apply_aggregation_policies() }}"
-        - "{{ dbt_monitorial_datagovernance.apply_projection_policies() }}"
-        - "{{ dbt_monitorial_datagovernance.apply_row_access_policy() }}"
